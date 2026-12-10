@@ -1,0 +1,41 @@
+services:
+
+  test-db:
+    image: postgres:17-alpine
+
+    environment:
+      POSTGRES_USER: testuser
+      POSTGRES_PASSWORD: testpass
+      POSTGRES_DB: event_booking_test
+
+    tmpfs:
+      - /var/lib/postgresql/data
+
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U testuser -d event_booking_test"]
+      interval: 3s
+      timeout: 5s
+      retries: 10
+
+  tests:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+
+    environment:
+      DATABASE_URL: postgresql+psycopg://testuser:testpass@test-db:5432/event_booking_test
+      APP_ENV: testing
+
+    depends_on:
+      test-db:
+        condition: service_healthy
+
+    volumes:
+      - ./reports:/reports
+
+    command: >
+      sh -c "alembic upgrade head &&
+      pytest --cov=app
+      --cov-report=term-missing
+      --cov-report=html:/reports/backend-coverage
+      --junitxml=/reports/backend-tests.xml"
