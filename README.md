@@ -91,6 +91,10 @@ Frontend (`frontend/src/`) separates `services/` (Axios `/api` client), `context
   python -m venv .venv
   # Activate venv, then:
   pip install -r requirements.txt
+  # Set DATABASE_URL to an accessible PostgreSQL database before running migrations.
+  # Example (Bash): export DATABASE_URL='postgresql+psycopg://eventuser:eventpass@localhost:5432/event_booking'
+  # For PowerShell use $env:DATABASE_URL = 'postgresql+psycopg://eventuser:eventpass@localhost:5432/event_booking'
+  # The default Compose database does not publish its port to the host.
   alembic upgrade head
   uvicorn app.main:app --reload --port 8000
   ```
@@ -149,7 +153,8 @@ Copy `.env.example` to `.env` if customizing local values (`.env` is gitignored)
 
 - **Backend tests & coverage (isolated PostgreSQL in Docker):**
   ```bash
-  docker compose -f compose.test.yaml up --build --abort-on-container-exit tests
+  docker compose -p grabaseat-test -f compose.test.yaml up --build --abort-on-container-exit --exit-code-from tests
+  docker compose -p grabaseat-test -f compose.test.yaml down
   ```
 - **Frontend tests, lint & build (local):**
   ```bash
@@ -161,7 +166,7 @@ Copy `.env.example` to `.env` if customizing local values (`.env` is gitignored)
   ```
 - **Frontend tests (Docker option):**
   ```bash
-  docker compose -f compose.test.yaml --profile frontend run --rm frontend-tests
+  docker compose -p grabaseat-test -f compose.test.yaml --profile frontend run --rm frontend-tests
   ```
 - **Playwright E2E tests (with Docker app running at `http://localhost:3000`):**
   ```bash
@@ -177,13 +182,29 @@ Copy `.env.example` to `.env` if customizing local values (`.env` is gitignored)
 - **Token Storage:** JWTs are stored in `localStorage` under `grabaseat_access_token` and cleared automatically on 401/expiry. Trade-off: persists across refreshes without requiring cookie/CSRF setup, at the cost of XSS exposure if scripts were injected (mitigated by React escaping and no `dangerouslySetInnerHTML`).
 - **Consistent Lock Ordering:** Both `book_tickets` and `cancel_booking` acquire `SELECT ... FOR UPDATE` on `Event` before `Booking` to prevent deadlocks under concurrent load.
 - **Soft-Delete Policy:** Events with confirmed bookings return `409 Conflict` on delete; other events are soft-deleted (`deleted_at`) while preserving `event_code` uniqueness and historical records.
-- **Screenshots & Test Reports:** Capture screenshots into `docs/screenshots/` and run tests locally to populate `reports/test-summary.md`.
+- **Screenshots & Test Reports:** See the screenshots below and [recorded test results](reports/test-summary.md). Results are historical and must be rerun after changes.
 
 ---
+
+## Application Screenshots
+
+![Application screenshot 1](docs/screenshots/Screenshot%202026-12-11%20231524.png)
+
+![Application screenshot 2](docs/screenshots/Screenshot%202026-12-11%20231537.png)
+
+![Application screenshot 3](docs/screenshots/Screenshot%202026-12-11%20231546.png)
+
+![Application screenshot 4](docs/screenshots/Screenshot%202026-12-11%20231551.png)
+
+![Application screenshot 5](docs/screenshots/Screenshot%202026-12-11%20231614.png)
+
+![Application screenshot 6](docs/screenshots/Screenshot%202026-12-11%20231620.png)
+
+![Application screenshot 7](docs/screenshots/Screenshot%202026-12-11%20231630.png)
 
 ## My AI Usage
 
 - **ChatGPT:** Used for initial project planning, Docker Compose & PostgreSQL test isolation setup, FastAPI/SQLAlchemy/Alembic scaffolding, and TDD workflow setup.
 - **Google Antigravity:** Used to implement the backend models, Alembic migration, auth/event/booking/cancellation services and routes, idempotent demo seeding, backend unit/integration/concurrency tests, React/TypeScript/Tailwind frontend, Vitest component tests, Playwright E2E suite, GitHub Actions CI, and documentation.
-- **Verification & Limitations:** Due to a local shell execution error (`%1 is not a valid Win32 application.`) in the Antigravity environment, automated tests, Docker builds, and Git commits were not executed by the agent and must be verified locally by the developer.
+- **Verification & Limitations:** Due to a local shell execution error (`%1 is not a valid Win32 application.`) in the Antigravity environment, automated tests, Docker builds, and Git commits were not executed by that agent during initial implementation. A subsequent local report records 51 passing backend tests and 11 passing frontend tests; the original E2E run failed. See [test summary](reports/test-summary.md). The initial implementation commit combines tests and functionality, so the Git history does not establish a complete test-first sequence. ChatGPT later reviewed the repository and prepared CI, test and documentation corrections; verification of those changes is separate.
 - **Developer Reflection:** *(Add your personal reflection on reviewing, testing, and explaining the architecture before final submission.)*
