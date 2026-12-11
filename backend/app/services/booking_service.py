@@ -129,6 +129,7 @@ class BookingService:
                 self.db.rollback()
                 raise ConflictError("Booking has already been cancelled.")
 
+            now = datetime.now(timezone.utc)
             if event.starts_at <= now:
                 self.db.rollback()
                 raise ConflictError(
