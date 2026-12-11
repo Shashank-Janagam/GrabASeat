@@ -92,12 +92,15 @@ class EventService:
                 self.db.rollback()
                 raise NotFoundError("Event not found.")
 
+            if payload.expected_updated_at is not None and payload.expected_updated_at != event.updated_at:
+                raise ConflictError("Event changed since it was opened. Refresh and try again.")
+
             existing_with_code = self.events.get_by_code(payload.event_code)
             if existing_with_code is not None and existing_with_code.id != event.id:
                 self.db.rollback()
                 raise ConflictError("An event with this event code already exists.")
 
-            for field, value in payload.model_dump().items():
+            for field, value in payload.model_dump(exclude={"expected_updated_at"}).items():
                 setattr(event, field, value)
 
             self.db.commit()
@@ -106,6 +109,9 @@ class EventService:
         except IntegrityError as exc:
             self.db.rollback()
             raise ConflictError("An event with this event code already exists.") from exc
+        except Exception:
+            self.db.rollback()
+            raise
 
     def delete_event(self, event_id: uuid.UUID) -> None:
         event = self.events.get_active_by_id(event_id, for_update=True)

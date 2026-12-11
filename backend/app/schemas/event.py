@@ -94,7 +94,12 @@ class EventCreateRequest(EventBase):
 
 
 class EventUpdateRequest(EventBase):
-    pass
+    expected_updated_at: datetime | None = None
+
+    @field_validator("expected_updated_at")
+    @classmethod
+    def validate_version(cls, value: datetime | None) -> datetime | None:
+        return _validate_tz_aware(value) if value is not None else None
 
 
 class AddSeatsRequest(BaseModel):

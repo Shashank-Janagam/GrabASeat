@@ -204,6 +204,7 @@ export function AdminDashboardPage() {
       starts_at: new Date(formState.starts_at).toISOString(),
       ticket_price: Number(formState.ticket_price).toFixed(2),
       seats_available: Number.parseInt(formState.seats_available, 10),
+      ...(editingEvent ? { expected_updated_at: editingEvent.updated_at } : {}),
     }
 
     saveMutation.mutate({ id: editingEvent?.id, payload })

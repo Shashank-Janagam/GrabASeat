@@ -213,3 +213,32 @@ def test_booking_database_failure_rolls_back_seat_deduction(client, db_session, 
     db_session.expire_all()
     event_row = db_session.scalar(select(Event).where(Event.id == uuid.UUID(ev["id"])))
     assert event_row.seats_available == 5
+
+
+def test_booking_total_overflow_is_rejected_without_inventory_change(client, db_session):
+    _, admin_headers = create_user_and_headers(db_session, email="admin@example.com", role="admin")
+    _, customer_headers = create_user_and_headers(db_session, email="cust@example.com", role="customer")
+    event = _create_event(client, admin_headers, ticket_price="99999999.99", seats_available=2)
+    response = client.post(
+        f"/api/events/{event['id']}/book", headers=customer_headers, json={"tickets": 2}
+    )
+    assert response.status_code == 409
+    assert client.get(f"/api/events/{event['id']}", headers=customer_headers).json()["seats_available"] == 2
+    assert client.get("/api/bookings/me", headers=customer_headers).json() == []
+
+
+def test_stale_admin_edit_cannot_restore_booked_seats(client, db_session):
+    _, admin_headers = create_user_and_headers(db_session, email="admin@example.com", role="admin")
+    _, customer_headers = create_user_and_headers(db_session, email="cust@example.com", role="customer")
+    event = _create_event(client, admin_headers, seats_available=5)
+    assert client.post(
+        f"/api/events/{event['id']}/book", headers=customer_headers, json={"tickets": 2}
+    ).status_code == 201
+    payload = {key: event[key] for key in (
+        "event_code", "name", "venue", "category", "starts_at", "ticket_price", "seats_available"
+    )}
+    payload["expected_updated_at"] = event["updated_at"]
+    payload["name"] = "Updated name"
+    response = client.put(f"/api/events/{event['id']}", headers=admin_headers, json=payload)
+    assert response.status_code == 409
+    assert client.get(f"/api/events/{event['id']}", headers=customer_headers).json()["seats_available"] == 3

@@ -9,49 +9,30 @@ on:
 jobs:
   backend-tests:
     runs-on: ubuntu-latest
-    services:
-      test-db:
-        image: postgres:17-alpine
-        env:
-          POSTGRES_USER: testuser
-          POSTGRES_PASSWORD: testpass
-          POSTGRES_DB: event_booking_test
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd="pg_isready -U testuser -d event_booking_test"
-          --health-interval=5s
-          --health-timeout=5s
-          --health-retries=10
-
     steps:
       - uses: actions/checkout@v4
 
-      - name: Set up Python 3.12
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-
-      - name: Install backend dependencies
-        working-directory: backend
-        run: pip install -r requirements.txt
-
-      - name: Run migrations and backend tests
-        working-directory: backend
-        env:
-          DATABASE_URL: postgresql+psycopg://testuser:testpass@localhost:5432/event_booking_test
-          APP_ENV: testing
+      - name: Prepare fresh report directory
         run: |
-          mkdir -p ../reports
-          alembic upgrade head
-          pytest --cov=app --cov-report=term-missing --cov-report=html:../reports/backend-coverage --junitxml=../reports/backend-tests.xml
+          mkdir -p reports
+          rm -rf reports/backend-coverage reports/backend-tests.xml
+
+      - name: Run backend tests in isolated Docker environment
+        run: |
+          docker compose -p grabaseat-test -f compose.test.yaml up --build --abort-on-container-exit --exit-code-from tests
 
       - name: Upload backend test reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: backend-reports
-          path: reports/
+          path: |
+            reports/backend-tests.xml
+            reports/backend-coverage/
+
+      - name: Clean up containers
+        if: always()
+        run: docker compose -p grabaseat-test -f compose.test.yaml down
 
   frontend-tests:
     runs-on: ubuntu-latest
@@ -80,3 +61,48 @@ jobs:
       - name: Build production frontend
         working-directory: frontend
         run: npm run build
+
+
+  e2e-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install browser and dependencies
+        working-directory: frontend
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+      - name: Start clean application
+        run: |
+          docker compose -p grabaseat-e2e up --build -d --wait
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:3000/api/health; then exit 0; fi
+            sleep 2
+          done
+          exit 1
+      - name: Run browser journeys
+        working-directory: frontend
+        env:
+          E2E_BASE_URL: http://127.0.0.1:3000
+        run: |
+          rm -rf ../reports/playwright-report test-results
+          npm run test:e2e
+      - name: Upload browser test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            reports/playwright-report/
+            frontend/test-results/
+      - name: Collect logs and remove ephemeral stack
+        if: always()
+        run: |
+          docker compose -p grabaseat-e2e logs
+          docker compose -p grabaseat-e2e down -v
