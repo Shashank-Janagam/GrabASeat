@@ -46,13 +46,13 @@ class BookingService:
         user: User,
         payload: BookingCreateRequest,
     ) -> BookingResponse:
-        now = datetime.now(timezone.utc)
         try:
             event = self.events.get_active_by_id(event_id, for_update=True)
             if event is None:
                 self.db.rollback()
                 raise NotFoundError("Event not found.")
 
+            now = datetime.now(timezone.utc)
             if event.starts_at <= now:
                 self.db.rollback()
                 raise ConflictError("Cannot book tickets for an event that has already started.")
@@ -67,7 +67,6 @@ class BookingService:
                     f"Only {event.seats_available} seat(s) available for this event."
                 )
 
-            event.seats_available -= payload.tickets
             unit_price = Decimal(event.ticket_price).quantize(
                 Decimal("0.01"), rounding=ROUND_HALF_UP
             )
@@ -75,6 +74,10 @@ class BookingService:
                 Decimal("0.01"), rounding=ROUND_HALF_UP
             )
 
+            if total_price > Decimal("99999999.99"):
+                raise ConflictError("Booking total exceeds the supported monetary limit.")
+
+            event.seats_available -= payload.tickets
             booking = Booking(
                 user_id=user.id,
                 event_id=event.id,
@@ -104,7 +107,6 @@ class BookingService:
         booking_id: uuid.UUID,
         user: User,
     ) -> BookingResponse:
-        now = datetime.now(timezone.utc)
         try:
             event_id = self.bookings.get_event_id_for_booking(booking_id)
             if event_id is None:
