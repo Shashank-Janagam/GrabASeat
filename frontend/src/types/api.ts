@@ -62,6 +62,7 @@ export interface EventFormPayload {
   starts_at: string
   ticket_price: string
   seats_available: number
+  expected_updated_at?: string
 }
 
 export interface EventSearchFilters {
