@@ -8,7 +8,7 @@ describe('Application infrastructure', () => {
 
     expect(
       screen.getByRole('heading', {
-        name: 'Eventora',
+        name: /GrabASeat/i,
       })
     ).toBeInTheDocument()
   })

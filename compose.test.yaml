@@ -39,3 +39,14 @@ services:
       --cov-report=term-missing
       --cov-report=html:/reports/backend-coverage
       --junitxml=/reports/backend-tests.xml"
+
+  frontend-tests:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    profiles:
+      - frontend
+    volumes:
+      - ./reports:/reports
+    command: >
+      sh -c "npm test && npm run lint && npm run build"

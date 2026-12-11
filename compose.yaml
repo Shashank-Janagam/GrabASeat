@@ -17,20 +17,47 @@ services:
       timeout: 5s
       retries: 10
 
+
   backend:
     build:
       context: ./backend
-      dockerfile: Dockerfile
 
     ports:
       - "127.0.0.1:8000:8000"
 
     environment:
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-eventuser}:${POSTGRES_PASSWORD:-eventpass}@db:5432/${POSTGRES_DB:-event_booking}
+      APP_ENV: development
 
     depends_on:
       db:
         condition: service_healthy
+
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://localhost:8000/openapi.json', timeout=3)"
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+
+  frontend:
+    build:
+      context: ./frontend
+
+    ports:
+      - "127.0.0.1:3000:5173"
+
+    environment:
+      API_PROXY_TARGET: http://backend:8000
+
+    depends_on:
+      backend:
+        condition: service_healthy
+
 
 volumes:
   postgres_data:
