@@ -80,9 +80,15 @@ jobs:
           npx playwright install --with-deps chromium
       - name: Start clean application
         run: |
-          docker compose -p grabaseat-e2e up --build -d --wait
+          # Test compiled assets instead of Vite's cold development dependency optimizer.
+          cat > /tmp/grabaseat-e2e.override.yaml <<'EOF'
+          services:
+            frontend:
+              command: ["sh", "-c", "npm run build && exec npm run preview -- --host 0.0.0.0 --port 5173 --strictPort"]
+          EOF
+          docker compose -p grabaseat-e2e -f compose.yaml -f /tmp/grabaseat-e2e.override.yaml up --build -d --wait
           for i in $(seq 1 30); do
-            if curl -fsS http://127.0.0.1:3000/api/health; then exit 0; fi
+            if curl -fsS http://127.0.0.1:3000/register >/dev/null && curl -fsS http://127.0.0.1:3000/api/health; then exit 0; fi
             sleep 2
           done
           exit 1
