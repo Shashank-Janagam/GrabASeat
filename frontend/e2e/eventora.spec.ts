@@ -48,7 +48,8 @@ test.describe('GrabASeat Critical User Journeys', () => {
   })
 
   test('admin creates event, updates event, and adds seats', async ({ page }) => {
-    const code = `E2E-${Date.now().toString().slice(-6)}`
+    const code = `E2E-${crypto.randomUUID()}`
+    const eventName = `E2E Test Gala ${code}`
 
     await page.goto('/login')
     await page.getByLabel(/email address/i).fill('admin@grabaseat.com')
@@ -60,7 +61,7 @@ test.describe('GrabASeat Critical User Journeys', () => {
     // Create event
     await page.getByRole('button', { name: /create event/i }).click()
     await page.getByLabel(/event code/i).fill(code)
-    await page.getByLabel(/event name/i).fill('E2E Test Gala')
+    await page.getByLabel(/event name/i).fill(eventName)
     await page.getByLabel(/venue/i).fill('E2E Grand Hall')
     await page.getByLabel(/start date & time/i).fill('2030-06-15T19:00')
     await page.getByLabel(/ticket price/i).fill('75.00')
@@ -70,15 +71,15 @@ test.describe('GrabASeat Critical User Journeys', () => {
     await expect(page.getByText(/saved successfully/i)).toBeVisible()
 
     // Add seats
-    await page.getByRole('button', { name: `Add seats to E2E Test Gala` }).click()
+    await page.getByRole('button', { name: `Add seats to ${eventName}` }).click()
     await page.getByLabel(/seats to add/i).fill('25')
     await page.getByRole('button', { name: /^add seats$/i }).click()
     await expect(page.getByText(/available seats: 75/i)).toBeVisible()
 
     // Edit event
-    await page.getByRole('button', { name: `Edit E2E Test Gala` }).click()
-    await page.getByLabel(/event name/i).fill('E2E Test Gala Updated')
+    await page.getByRole('button', { name: `Edit ${eventName}` }).click()
+    await page.getByLabel(/event name/i).fill(`${eventName} Updated`)
     await page.getByRole('button', { name: /save changes/i }).click()
-    await expect(page.getByText('E2E Test Gala Updated')).toBeVisible()
+    await expect(page.getByText(`${eventName} Updated`, { exact: true })).toBeVisible()
   })
 })
